@@ -36,7 +36,22 @@ describe('History', () => {
       const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.pager button')] as HTMLButtonElement[];
       return { previous: buttons[0], next: buttons[1] };
     };
-    return { fixture, text, pager };
+    const search = (q: string, status: string) => {
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      const field = element.querySelector('input[formControlName="q"]') as HTMLInputElement;
+      const select = element.querySelector('select[formControlName="status"]') as HTMLSelectElement;
+      const form = element.querySelector('form.filters') as HTMLFormElement;
+      const button = element.querySelector('form.filters button[type="submit"]') as HTMLButtonElement;
+      field.value = q;
+      field.dispatchEvent(new window.Event('input', { bubbles: true }));
+      select.value = status;
+      select.dispatchEvent(new window.Event('change', { bubbles: true }));
+      fixture.detectChanges();
+      form.requestSubmit(button);
+      fixture.detectChanges();
+    };
+    return { fixture, text, pager, search };
   }
 
   it('asks for the first page of twenty cases on load', () => {
@@ -49,18 +64,12 @@ describe('History', () => {
 
   it('sends the search text and the status, and leaves an empty status out', () => {
     const list = vi.fn().mockReturnValue(of(pageOf(1)));
-    const { fixture } = render(list);
-    const component = fixture.componentInstance as unknown as {
-      filters: { setValue(value: { q: string; status: string }): void };
-      search(page: number): void;
-    };
+    const { search } = render(list);
 
-    component.filters.setValue({ q: 'E2E-1', status: 'APPROVED' });
-    component.search(0);
+    search('E2E-1', 'APPROVED');
     expect(list).toHaveBeenLastCalledWith({ q: 'E2E-1', status: 'APPROVED', page: 0, size: 20 });
 
-    component.filters.setValue({ q: 'E2E-1', status: '' });
-    component.search(0);
+    search('E2E-1', '');
     expect(list).toHaveBeenLastCalledWith({ q: 'E2E-1', status: undefined, page: 0, size: 20 });
   });
 
@@ -72,6 +81,7 @@ describe('History', () => {
     expect(pager().previous.disabled).toBe(true);
     expect(pager().next.disabled).toBe(false);
 
+    list.mockReturnValue(of(pageOf(45, 1)));
     pager().next.click();
     fixture.detectChanges();
     expect(list).toHaveBeenLastCalledWith({ q: '', status: undefined, page: 1, size: 20 });
@@ -79,6 +89,7 @@ describe('History', () => {
     list.mockReturnValue(of(pageOf(45, 2)));
     pager().next.click();
     fixture.detectChanges();
+    expect(list).toHaveBeenLastCalledWith({ q: '', status: undefined, page: 2, size: 20 });
 
     expect(text()).toContain('Page 3 of 3');
     expect(pager().previous.disabled).toBe(false);
